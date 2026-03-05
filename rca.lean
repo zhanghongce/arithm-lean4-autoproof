@@ -178,8 +178,8 @@ def rcaSpec (width : Nat)
     (a.toNat + b.toNat + cin.toNat)
 
 
-/-- Do **NOT** change the ABOVE -/
-/-- Insert any additional theorems HERE -/
+-- Do **NOT** change the ABOVE
+-- Insert any additional theorems HERE
 
 /--
 Correctness of the ripple-carry adder:
@@ -196,7 +196,6 @@ theorem rcaTrans_correct
 := by
   sorry
   
-/-- replace sorry with your proof -/
+-- replace sorry with your proof
 
 end rca
-
