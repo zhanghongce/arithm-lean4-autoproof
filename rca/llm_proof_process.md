@@ -106,5 +106,10 @@
    - Rewrite both sides to modulo `2^(width+1)` form and conclude via `BitVec.eq_of_toNat_eq`.
 
 Overall, the proof structure is: bit-level local correctness -> inductive global arithmetic invariant -> final bitvector-level equivalence with the spec.
+
+
+Status
+------
+Proved by codex-5.3-xhigh
 Token usage: total=581,767 input=472,471 (+ 16,992,256 cached) output=109,296 (reasoning 66,393)
 
