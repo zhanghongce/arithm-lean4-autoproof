@@ -181,6 +181,238 @@ def rcaSpec (width : Nat)
 -- Do **NOT** change the ABOVE
 -- Insert any additional theorems HERE
 
+theorem natBit_toNat (x i : Nat) :
+    Bool.toNat (natBit x i) = (x / Nat.pow 2 i) % 2 := by
+  unfold natBit
+  rcases Nat.mod_two_eq_zero_or_one (x / Nat.pow 2 i) with h | h
+  · rw [h]
+    decide
+  · rw [h]
+    decide
+
+theorem fullAdd1_weighted (a b cin : Bool) :
+    let (s, cout) := fullAdd1 a b cin
+    Bool.toNat cin + Bool.toNat a + Bool.toNat b
+      = Bool.toNat s + 2 * Bool.toNat cout := by
+  cases a <;> cases b <;> cases cin <;> decide
+
+theorem acc_update_eq (acc i : Nat) (si : Bool) :
+    (if si then acc + natShiftLeft 1 i else acc)
+      = acc + Bool.toNat si * Nat.pow 2 i := by
+  cases si <;> simp [natShiftLeft]
+
+theorem div_pow_succ (x i : Nat) :
+    x / Nat.pow 2 (i + 1) = (x / Nat.pow 2 i) / 2 := by
+  have hp : Nat.pow 2 (i + 1) = Nat.pow 2 i * 2 := by
+    simp [Nat.pow_succ]
+  calc
+    x / Nat.pow 2 (i + 1)
+        = x / (Nat.pow 2 i * 2) := by rw [hp]
+    _ = (x / Nat.pow 2 i) / 2 := by rw [Nat.div_div_eq_div_mul]
+
+theorem mod_div_mul_two (x p : Nat) :
+    (x % 2) * p + (x / 2) * (p * 2) = x * p := by
+  calc
+    (x % 2) * p + (x / 2) * (p * 2)
+        = (x % 2) * p + ((x / 2) * 2) * p := by ac_rfl
+    _ = ((x % 2) + (x / 2) * 2) * p := by rw [Nat.add_mul]
+    _ = x * p := by
+          rw [show x % 2 + (x / 2) * 2 = x by
+            simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc,
+              Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
+              using (Nat.mod_add_div x 2)]
+
+theorem split_mul_pow (a b i : Nat) :
+    (((a % 2) + (b % 2)) * Nat.pow 2 i)
+      + ((a / 2 + b / 2) * Nat.pow 2 (i + 1))
+      = (a + b) * Nat.pow 2 i := by
+  have hp : Nat.pow 2 (i + 1) = Nat.pow 2 i * 2 := by simp [Nat.pow_succ]
+  calc
+    (((a % 2) + (b % 2)) * Nat.pow 2 i)
+        + ((a / 2 + b / 2) * Nat.pow 2 (i + 1))
+        = (((a % 2) + (b % 2)) * Nat.pow 2 i)
+          + ((a / 2 + b / 2) * (Nat.pow 2 i * 2)) := by rw [hp]
+    _ = (a % 2 * Nat.pow 2 i + b % 2 * Nat.pow 2 i)
+          + (a / 2 * (Nat.pow 2 i * 2) + b / 2 * (Nat.pow 2 i * 2)) := by
+            rw [Nat.add_mul, Nat.add_mul]
+    _ = (a % 2 * Nat.pow 2 i + a / 2 * (Nat.pow 2 i * 2))
+          + (b % 2 * Nat.pow 2 i + b / 2 * (Nat.pow 2 i * 2)) := by ac_rfl
+    _ = a * Nat.pow 2 i + b * Nat.pow 2 i := by
+          rw [mod_div_mul_two a (Nat.pow 2 i), mod_div_mul_two b (Nat.pow 2 i)]
+    _ = (a + b) * Nat.pow 2 i := by rw [Nat.add_mul]
+
+theorem rcaNat_go_correct
+    (width aNat bNat i : Nat)
+    (carry : Bool)
+    (acc : Nat)
+    (hwi : i ≤ width) :
+    let (sumNat, coutBool) := rcaNat.go width aNat bNat i carry acc
+    sumNat + Bool.toNat coutBool * Nat.pow 2 width
+      + (aNat / Nat.pow 2 width + bNat / Nat.pow 2 width) * Nat.pow 2 width
+      =
+    acc + Bool.toNat carry * Nat.pow 2 i
+      + (aNat / Nat.pow 2 i + bNat / Nat.pow 2 i) * Nat.pow 2 i := by
+  rw [rcaNat.go.eq_1]
+  by_cases hi : i < width
+  · rw [if_pos hi]
+    rcases hfa : fullAdd1 (natBit aNat i) (natBit bNat i) carry with ⟨si, c1⟩
+    simp [hfa]
+    have hrec :=
+      rcaNat_go_correct width aNat bNat (i + 1) c1
+        (if si then acc + natShiftLeft 1 i else acc)
+        (Nat.succ_le_of_lt hi)
+    simp at hrec
+    have hcarry :
+        Bool.toNat carry + (aNat / Nat.pow 2 i) % 2 + (bNat / Nat.pow 2 i) % 2
+          = Bool.toNat si + 2 * Bool.toNat c1 := by
+      have hfaW := fullAdd1_weighted (natBit aNat i) (natBit bNat i) carry
+      simpa [hfa, natBit_toNat, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hfaW
+    calc
+      (rcaNat.go width aNat bNat (i + 1) c1 (if si then acc + natShiftLeft 1 i else acc)).fst +
+          (rcaNat.go width aNat bNat (i + 1) c1 (if si then acc + natShiftLeft 1 i else acc)).snd.toNat * Nat.pow 2 width +
+            (aNat / Nat.pow 2 width + bNat / Nat.pow 2 width) * Nat.pow 2 width
+          = (if si then acc + natShiftLeft 1 i else acc)
+            + Bool.toNat c1 * Nat.pow 2 (i + 1)
+            + (aNat / Nat.pow 2 (i + 1) + bNat / Nat.pow 2 (i + 1)) * Nat.pow 2 (i + 1) := by
+              exact hrec
+      _ = acc + Bool.toNat si * Nat.pow 2 i
+            + Bool.toNat c1 * Nat.pow 2 (i + 1)
+            + (aNat / Nat.pow 2 (i + 1) + bNat / Nat.pow 2 (i + 1)) * Nat.pow 2 (i + 1) := by
+              rw [acc_update_eq]
+      _ = acc + (Bool.toNat si + 2 * Bool.toNat c1) * Nat.pow 2 i
+            + (aNat / Nat.pow 2 (i + 1) + bNat / Nat.pow 2 (i + 1)) * Nat.pow 2 (i + 1) := by
+              have hpow : Bool.toNat c1 * Nat.pow 2 (i + 1) = (2 * Bool.toNat c1) * Nat.pow 2 i := by
+                have hp : Nat.pow 2 (i + 1) = Nat.pow 2 i * 2 := by simp [Nat.pow_succ]
+                rw [hp]
+                ac_rfl
+              rw [hpow]
+              simpa [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm,
+                Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+      _ = acc + (Bool.toNat carry + (aNat / Nat.pow 2 i) % 2 + (bNat / Nat.pow 2 i) % 2) * Nat.pow 2 i
+            + (aNat / Nat.pow 2 (i + 1) + bNat / Nat.pow 2 (i + 1)) * Nat.pow 2 (i + 1) := by
+              rw [hcarry]
+      _ = acc + Bool.toNat carry * Nat.pow 2 i
+            + (((aNat / Nat.pow 2 i) % 2 + (bNat / Nat.pow 2 i) % 2) * Nat.pow 2 i
+                + (aNat / Nat.pow 2 (i + 1) + bNat / Nat.pow 2 (i + 1)) * Nat.pow 2 (i + 1)) := by
+              simpa [Nat.add_mul, Nat.mul_add, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm,
+                Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+      _ = acc + Bool.toNat carry * Nat.pow 2 i
+            + ((aNat / Nat.pow 2 i + bNat / Nat.pow 2 i) * Nat.pow 2 i) := by
+              congr 1
+              have hs := split_mul_pow (aNat / Nat.pow 2 i) (bNat / Nat.pow 2 i) i
+              rw [div_pow_succ aNat i, div_pow_succ bNat i]
+              exact hs
+  · rw [if_neg hi]
+    have hEq : i = width := Nat.le_antisymm hwi (Nat.not_lt.mp hi)
+    subst hEq
+    simp
+termination_by width - i
+
+theorem rcaNat_go_fst_lt
+    (width aNat bNat i : Nat)
+    (carry : Bool)
+    (acc : Nat)
+    (hwi : i ≤ width)
+    (hacc : acc < Nat.pow 2 i) :
+    (rcaNat.go width aNat bNat i carry acc).fst < Nat.pow 2 width := by
+  rw [rcaNat.go.eq_1]
+  by_cases hi : i < width
+  · rw [if_pos hi]
+    rcases hfa : fullAdd1 (natBit aNat i) (natBit bNat i) carry with ⟨si, c1⟩
+    simp [hfa]
+    have hacc' : (if si then acc + natShiftLeft 1 i else acc) < Nat.pow 2 (i + 1) := by
+      cases si with
+      | false =>
+          have hpow_le : Nat.pow 2 i ≤ Nat.pow 2 (i + 1) := by
+            exact Nat.pow_le_pow_right Nat.two_pos (Nat.le_succ i)
+          simpa [natShiftLeft] using Nat.lt_of_lt_of_le hacc hpow_le
+      | true =>
+          have hpow' : Nat.pow 2 (i + 1) = Nat.pow 2 i + Nat.pow 2 i := by
+            calc
+              Nat.pow 2 (i + 1) = Nat.pow 2 i * 2 := by simp [Nat.pow_succ]
+              _ = Nat.pow 2 i + Nat.pow 2 i := by rw [Nat.mul_two]
+          have hlt' : acc + Nat.pow 2 i < Nat.pow 2 i + Nat.pow 2 i := by
+            exact Nat.add_lt_add_right hacc (Nat.pow 2 i)
+          have hlt : acc + Nat.pow 2 i < Nat.pow 2 (i + 1) := by
+            exact lt_of_lt_of_eq hlt' hpow'.symm
+          simpa [natShiftLeft] using hlt
+    have hrec := rcaNat_go_fst_lt width aNat bNat (i + 1) c1
+      (if si then acc + natShiftLeft 1 i else acc)
+      (Nat.succ_le_of_lt hi)
+      hacc'
+    simpa [hfa] using hrec
+  · rw [if_neg hi]
+    have hEq : i = width := Nat.le_antisymm hwi (Nat.not_lt.mp hi)
+    subst hEq
+    simpa using hacc
+termination_by width - i
+
+theorem rcaNat_fst_lt
+    (width aNat bNat : Nat)
+    (cin : Bool) :
+    (rcaNat width aNat bNat cin).fst < Nat.pow 2 width := by
+  unfold rcaNat
+  simpa using rcaNat_go_fst_lt width aNat bNat 0 cin 0 (Nat.zero_le width) (by simp)
+
+theorem rcaNat_correct
+    (width aNat bNat : Nat)
+    (cin : Bool)
+    (ha : aNat < Nat.pow 2 width)
+    (hb : bNat < Nat.pow 2 width) :
+    let (sumNat, coutBool) := rcaNat width aNat bNat cin
+    sumNat + Bool.toNat coutBool * Nat.pow 2 width
+      = aNat + bNat + Bool.toNat cin := by
+  unfold rcaNat
+  have hgo := rcaNat_go_correct width aNat bNat 0 cin 0 (Nat.zero_le width)
+  have hqa : aNat / Nat.pow 2 width = 0 := Nat.div_eq_of_lt ha
+  have hqb : bNat / Nat.pow 2 width = 0 := Nat.div_eq_of_lt hb
+  rw [hqa, hqb] at hgo
+  simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hgo
+
+theorem bv1IsTrue_toNat (cin : BitVec 1) :
+    Bool.toNat (bv1IsTrue cin) = cin.toNat := by
+  unfold bv1IsTrue
+  have hle : cin.toNat ≤ 1 := Nat.lt_succ_iff.mp cin.isLt
+  rcases Nat.eq_zero_or_pos cin.toNat with h0 | hpos
+  · simp [h0]
+  · have h1 : cin.toNat = 1 := Nat.le_antisymm hle (Nat.succ_le_of_lt hpos)
+    simp [h1]
+
+theorem boolToBv1_toNat (b : Bool) :
+    (boolToBv1 b).toNat = Bool.toNat b := by
+  cases b <;> simp [boolToBv1]
+
+@[simp] theorem eqMp_congrArg_toNat {m n : Nat} (h : m = n) (x : BitVec m) :
+    (Eq.mp (congrArg BitVec h) x).toNat = x.toNat := by
+  cases h
+  rfl
+
+theorem castBitVecToNatProofIrrel {m n : Nat} (h₁ h₂ : BitVec m = BitVec n) (x : BitVec m) :
+    (cast h₁ x).toNat = (cast h₂ x).toNat := by
+  have hh : h₁ = h₂ := Subsingleton.elim h₁ h₂
+  cases hh
+  rfl
+
+theorem rcaResultBV_toNat (width : Nat) (sum : BitVec width) (cout : BitVec 1) :
+    (rcaResultBV width sum cout).toNat
+      = (cout.toNat * Nat.pow 2 width + sum.toNat) % Nat.pow 2 (width + 1) := by
+  unfold rcaResultBV bvCat
+  have hEq : BitVec (1 + width) = BitVec (width + 1) := congrArg BitVec (Nat.add_comm 1 width)
+  refine (castBitVecToNatProofIrrel (h₁ := _) (h₂ := hEq)
+      (x := BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat))).trans ?_
+  have hcast :
+      (cast hEq (BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat))).toNat
+        =
+      (BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat)).toNat := by
+    simpa [hEq] using
+      (eqMp_congrArg_toNat (h := Nat.add_comm 1 width)
+        (x := BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat)))
+  calc
+    (cast hEq (BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat))).toNat
+        = (BitVec.ofNat (1 + width) (cout.toNat * Nat.pow 2 width + sum.toNat)).toNat := hcast
+    _ = (cout.toNat * Nat.pow 2 width + sum.toNat) % Nat.pow 2 (width + 1) := by
+          simp [BitVec.toNat_ofNat, Nat.add_comm]
+
 /--
 Correctness of the ripple-carry adder:
 the concatenation of (cout,sum) equals a + b + cin.
@@ -194,7 +426,26 @@ theorem rcaTrans_correct
     =
   rcaSpec width inputs.io_a inputs.io_b inputs.io_cin
 := by
-  sorry
+  unfold rcaTrans
+  apply BitVec.eq_of_toNat_eq
+  simp [rcaResultBV_toNat, rcaSpec, boolToBv1_toNat, BitVec.toNat_ofNat,
+    Nat.add_assoc, Nat.add_comm]
+  have hsum_lt :
+      (rcaNat.go width inputs.io_a.toNat inputs.io_b.toNat 0 (bv1IsTrue inputs.io_cin) 0).fst
+        < Nat.pow 2 width := by
+    simpa [rcaNat] using
+      rcaNat_fst_lt width inputs.io_a.toNat inputs.io_b.toNat (bv1IsTrue inputs.io_cin)
+  have hsum_mod :
+      (rcaNat.go width inputs.io_a.toNat inputs.io_b.toNat 0 (bv1IsTrue inputs.io_cin) 0).fst % Nat.pow 2 width
+        =
+      (rcaNat.go width inputs.io_a.toNat inputs.io_b.toNat 0 (bv1IsTrue inputs.io_cin) 0).fst :=
+    Nat.mod_eq_of_lt hsum_lt
+  have hNat :=
+    rcaNat_correct width inputs.io_a.toNat inputs.io_b.toNat (bv1IsTrue inputs.io_cin)
+      inputs.io_a.isLt inputs.io_b.isLt
+  have hNatMod := congrArg (fun n => n % Nat.pow 2 (width + 1)) hNat
+  rw [← hsum_mod] at hNatMod
+  simpa [rcaNat, hsum_mod, bv1IsTrue_toNat, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hNatMod
   
 -- replace sorry with your proof
 
