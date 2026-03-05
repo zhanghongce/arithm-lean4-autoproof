@@ -177,6 +177,10 @@ def rcaSpec (width : Nat)
   BitVec.ofNat (width + 1)
     (a.toNat + b.toNat + cin.toNat)
 
+
+/-- Do **NOT** change the ABOVE -/
+/-- Insert any additional theorems HERE -/
+
 /--
 Correctness of the ripple-carry adder:
 the concatenation of (cout,sum) equals a + b + cin.
@@ -192,5 +196,7 @@ theorem rcaTrans_correct
 := by
   sorry
   
+/-- replace sorry with your proof -/
+
 end rca
 
