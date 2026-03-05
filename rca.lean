@@ -169,7 +169,7 @@ def rcaTrans (width : Nat)
 def rcaResultBV (width : Nat) (sum : BitVec width) (cout : BitVec 1)
   : BitVec (width + 1) :=
   -- 1 + width == width + 1
-  by simpa [Nat.add_comm] using (bvCat (w1 := 1) (w2 := width) width cout sum)
+  by simpa [Nat.add_comm] using (bvCat (w1 := 1) (w2 := width) cout sum)
   
 /-- Mathematical specification of addition with carry-in. -/
 def rcaSpec (width : Nat)
